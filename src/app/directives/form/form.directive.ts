@@ -232,6 +232,19 @@ export class FsFormDirective
     return !this._ancestorForm && !this._container;
   }
 
+  /**
+   * Whatever registered the set's lifecycle - the dialog backdrop and Escape
+   * among it: this form when it owns, otherwise the owner of the form it is
+   * nested in, otherwise its container.
+   */
+  private get _lifecycleOwner(): FsFormBaseDirective {
+    if (this._ancestorForm) {
+      return this._ancestorForm._lifecycleOwner;
+    }
+
+    return this._container || this;
+  }
+
   private get _submitEvent(): SubmitEvent {
     return {
       ngForm: this.ngForm,
@@ -657,9 +670,10 @@ export class FsFormDirective
         takeUntil(this.destroy$),
       )
       .subscribe((changes) => {
-        if(this._dialogBackdropEscape && this._dialogRef) {
-          this._dialogRef.disableClose = true;
-        }
+        // Asked of the owner, not this form: a form inside a container or nested
+        // in another one never took the backdrop and Escape over, so asking it
+        // left the dialog closing itself behind the unsaved-changes confirm.
+        this._lifecycleOwner.holdDialogOpen();
 
         if (this.confirm) {
           const existing = Object.keys(this._snapshot);

@@ -13,13 +13,13 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Route } from '@angular/router';
 
-import { MatDialogRef } from '@angular/material/dialog';
+import { MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { MatTab, MatTabGroup, MatTabHeader } from '@angular/material/tabs';
 
 import { DrawerRef } from '@firestitch/drawer';
 
 import { defer, fromEvent, iif, Observable, of, Subject } from 'rxjs';
-import { filter, map, switchMap, takeUntil, tap } from 'rxjs/operators';
+import { filter, map, startWith, switchMap, takeUntil, tap, withLatestFrom } from 'rxjs/operators';
 
 import { ConfirmResult } from '../../enums';
 import { FormStatus } from '../../enums/form-status';
@@ -160,6 +160,20 @@ export abstract class FsFormBaseDirective implements OnInit, AfterContentInit, O
     this._registerConfirmTabGroup(tabGroup);
   }
 
+  /**
+   * Stop the dialog closing itself on a backdrop click or Escape, so both reach
+   * `_formClose` and the unsaved-changes confirm instead - otherwise the dialog
+   * closes behind the confirm and takes the edit with it. A form in this owner's
+   * set calls it as its values change: only the owner took the backdrop and
+   * Escape over, so only it knows whether there is a confirm to hold the dialog
+   * open for. Consumers never call it directly.
+   */
+  public holdDialogOpen(): void {
+    if (this._dialogBackdropEscape && this._dialogRef) {
+      this._dialogRef.disableClose = true;
+    }
+  }
+
   public addButton(button: FsButtonDirective): void {
     this._buttons
       .reset(
@@ -235,17 +249,25 @@ export abstract class FsFormBaseDirective implements OnInit, AfterContentInit, O
     if (this.confirm && this.confirmDialog) {
       this.triggerConfirm()
         .pipe(
-          filter((result) => confirmResultContinue(result)),
-          switchMap((result) => {
-            return result === ConfirmResult.NoChanges || result === ConfirmResult.Discard
-              ? of(null)
-              : this.submitted$;
+          // "Save and continue" saves inside the confirm, and the save emits
+          // `submitted` as it lands - before the confirm answers Save. Listening
+          // only after that answer waits for a second save that never comes and
+          // leaves the dialog open, so the save is caught while the confirm is up.
+          withLatestFrom(this.submitted$
+            .pipe(
+              startWith(null),
+            )),
+          filter(([result]) => confirmResultContinue(result)),
+          tap(([result, submitted]: [ConfirmResult, SubmittedEvent]) => {
+            // A save may close the dialog itself, a create moving on to the
+            // record it made, say.
+            if (this._dialogRef.getState() === MatDialogState.OPEN) {
+              this._dialogRef.close(result === ConfirmResult.Save ? submitted?.response : undefined);
+            }
           }),
           takeUntil(this._destroy$),
         )
-        .subscribe((result: SubmittedEvent) => {
-          this._dialogRef.close(result?.response);
-        });
+        .subscribe();
     } else {
       this._dialogRef.close(null);
     }
