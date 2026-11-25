@@ -15,6 +15,14 @@ import { FsFormDirective } from '../form/form.directive';
 
 const resolvedPromise = Promise.resolve();
 
+/**
+ * The element of the control each drawn message belongs to. One field can hold several
+ * controls (two inputs side by side, a number and its unit picker), so a control that is
+ * valid takes away only its own message, never the one another control in the field drew
+ * (CC-T4547). The directives on one element share its control, and so its message.
+ */
+const messageOwners = new WeakMap<Element, Element>();
+
 
 export interface FsControlDirective {
   validate?(control: AbstractControl): ValidationErrors | null;
@@ -181,10 +189,12 @@ export class FsControlDirective implements OnInit, AfterContentInit, OnDestroy {
       const renderer = this._renderer2;
       const wrapper = this.getWrapperElement();
       const error = this._ngControl.dirty ? this._getError(this._ngControl) : null;
+      // The field keeps showing another control's message, so it stays invalid and its hint stays hidden
+      const otherMessage = this._isOtherControlMessage(wrapper.querySelector('.fs-form-error'));
 
       if (this._shouldErrorBeRendered && error) {
         wrapper.classList.add('ng-invalid', 'ng-dirty');
-      } else {
+      } else if (!otherMessage) {
         wrapper.classList.remove('ng-invalid');
       }
 
@@ -205,7 +215,7 @@ export class FsControlDirective implements OnInit, AfterContentInit, OnDestroy {
         renderer.addClass(messageWrapper, this.appendMessageClass);
       }
 
-      this._renderHint(error, messageWrapper);
+      this._renderHint(error || otherMessage, messageWrapper);
       this._renderError(wrapper, messageWrapper, error);
     }
   }
@@ -233,12 +243,15 @@ export class FsControlDirective implements OnInit, AfterContentInit, OnDestroy {
   }
 
   protected _renderError(wrapper, messageWrapper, error) {
+    const shown = this._shouldErrorBeRendered && error;
     let errorWrapper = wrapper.querySelector('.fs-form-error');
-    if (errorWrapper) {
+
+    // Another control's message stays unless this control has its own to show in its place
+    if (errorWrapper && (shown || !this._isOtherControlMessage(errorWrapper))) {
       errorWrapper.remove();
     }
 
-    if (!this._shouldErrorBeRendered || !error) {
+    if (!shown) {
       return;
     }
 
@@ -254,6 +267,7 @@ export class FsControlDirective implements OnInit, AfterContentInit, OnDestroy {
     const errorText = this._renderer2.createText(error.message);
 
     this._renderer2.appendChild(errorWrapper, errorText);
+    messageOwners.set(errorWrapper, this._elementRef.nativeElement);
 
     const hintWrapper: HTMLElement = messageWrapper.querySelector(this.getHintWrapperSelector());
     if (hintWrapper) {
@@ -364,6 +378,14 @@ export class FsControlDirective implements OnInit, AfterContentInit, OnDestroy {
     }
 
     control.updateValueAndValidity();
+  }
+
+  // Whether a message in the field was drawn for another control still on the page; one
+  // whose control has gone (an input swapped for another) belongs to nobody and is cleared
+  private _isOtherControlMessage(message: Element | null): boolean {
+    const owner = message ? messageOwners.get(message) : null;
+
+    return !!owner && owner !== this._elementRef.nativeElement && owner.isConnected;
   }
 
 }
