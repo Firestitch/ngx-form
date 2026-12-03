@@ -11,10 +11,6 @@ $button-selectors: 'button, .mat-button, .mdc-button, .mat-mdc-button-base';
   gap: 4px;
   width: 100%;
 
-  &.save-create .close-button {
-    float: right;
-  }
-
   // Spacing is the gap's job, so the margins Material puts between a row of
   // actions come off. `.mat-mdc-dialog-actions .mat-mdc-button-base +
   // .mat-mdc-button-base { margin-left: 8px }` outranks anything this component

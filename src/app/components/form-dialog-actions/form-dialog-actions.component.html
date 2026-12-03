@@ -6,14 +6,25 @@
       [name]="name">
     {{ create ? 'Create' : 'Save' }}
   </button>
-  <button
-      mat-button
-      type="button"
-      class="cancel-button"
-      [disabled]="close && !dirty && !create"
-      [mat-dialog-close]="null">
-    Cancel
-  </button>
+  <!-- One dismiss button: Cancel while there is something to discard, Close once there is not -->
+  @if (create || dirty) {
+    <button
+        mat-button
+        type="button"
+        class="cancel-button"
+        [mat-dialog-close]="null">
+      Cancel
+    </button>
+  } @else {
+    <button
+        mat-button
+        type="button"
+        class="close-button"
+        fsFormDialogClose
+        [closeData]="closeData">
+      Close
+    </button>
+  }
 }
 @if (showDone) {
   <button
@@ -27,7 +38,7 @@
 @if (showSave || create) {
   <ng-template [ngTemplateOutlet]="content"></ng-template>
 }
-@if (close) {
+@if (close && !(showSave || create)) {
   <button
       mat-button
       type="button"

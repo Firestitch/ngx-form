@@ -38,6 +38,11 @@ export class FsFormDialogActionsComponent implements OnInit, OnDestroy {
   /** Leave unset to follow whether the enclosing form or container has anything to save. */
   @Input() public save: boolean;
   @Input() public create = false;
+  /**
+   * A lone Close for a footer with no Save or Create. Where there is one, the
+   * dismiss button beside it already reads Close whenever there is nothing to
+   * discard, so this adds nothing there.
+   */
   @Input() public close = false;
   /** Leave unset to fill in whenever Save does not apply. */
   @Input() public done: boolean;
