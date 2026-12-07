@@ -525,9 +525,12 @@ export class FsFormDirective
         catchError((e) => {
           this._handleError(e);
 
+          // Any caught error is a save that did not happen, whatever was thrown.
+          // FsPrompt's Cancel throws the bare string 'error', which has no message,
+          // so the message alone must not decide it: error is never left empty.
           return of({
             ...this._submitEvent,
-            error: e?.message,
+            error: e?.message || String(e || 'Submit failed'),
           });
         }),
         tap((submittedEvent: SubmittedEvent) => {
